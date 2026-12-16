@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quotation and Status Update Generator</title>
+<meta name="claude:search" content="A phone-friendly tool for airfreight customer service that turns a pasted customer email into a ready-to-send reply: rate quotation, shipment status update or acknowledgement. Staff enter buy rates per weight break and other charges plus a markup per kg, and the sell rates, chargeable weight and margin are worked out automatically. It checks AWB check digits and flags missing data before the draft can be copied. Quote builder, email template generator, canned reply tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef0f7,#080e26);--panel:light-dark(#fff,#111a3f);--ink:light-dark(#0b1433,#eef0fb);--mute:light-dark(#4a5375,#a9b0d0);--line:light-dark(#cfd4e6,#2a3566);--navy:#0b1433;--blue:light-dark(#3b4fd8,#7d8cff);--btn:light-dark(#3b4fd8,#4a5ce6);--teal:light-dark(#0f6f74,#4fc1c6);--red:light-dark(#b52d16,#ff7a62);--amb:light-dark(#7a5000,#f7e463);--ambg:light-dark(#fff3cc,#2c2a14);--redg:light-dark(#fde6e1,#3a1610);--tealg:light-dark(#dff3f3,#10303a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 'Red Hat Text',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:'Red Hat Display',system-ui,sans-serif;line-height:1.1;margin:0}
+header{background:var(--navy);color:#fff;padding:28px max(5vw,16px) 0}
+header h1{font-size:clamp(28px,4.5vw,46px);font-weight:800;max-width:900px}
+header p{color:#c9cff0;margin:10px 0 18px;max-width:70ch}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:none;background:transparent;color:#c9cff0;border:0;border-radius:10px 10px 0 0;padding:12px 16px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding:20px max(5vw,16px) 48px;max-width:1300px;margin:0 auto}
+.work{display:grid;gap:0 20px}
+@media(min-width:1000px){.work{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.draft{position:sticky;top:12px;align-self:start}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.card h2{font-size:21px;margin-bottom:12px}
+h3{font-size:19px}h4{font-size:16px;margin:16px 0 4px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:12px}
+input,select,textarea{display:block;width:100%;margin-top:4px;font:16px/1.4 'Red Hat Text',sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+textarea{resize:vertical}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:0 14px}
+button{font:600 16px 'Red Hat Text',sans-serif;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--btn);border-color:var(--btn);color:#fff}
+button.sm{padding:8px 12px;font-size:15px}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;margin-left:6px}
+.found{background:var(--tealg);color:var(--teal)}.check{background:var(--ambg);color:var(--amb)}.missing{background:var(--redg);color:var(--red)}
+ul.iss{list-style:none;padding:0;margin:0 0 12px}
+ul.iss li{padding:8px 10px;border-radius:8px;margin-bottom:6px;font-size:15px}
+.big{font:800 40px/1.1 'Red Hat Display',sans-serif;color:var(--blue)}
+.calc{font-variant-numeric:tabular-nums}
+.opt{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.ohead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.rowg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));gap:4px 10px;align-items:end;padding:8px 0;border-top:1px dashed var(--line)}
+.rowg label{margin:0}
+.sell{font:700 18px/44px 'Red Hat Text',sans-serif;color:var(--blue);font-variant-numeric:tabular-nums;white-space:nowrap}
+.int{background:var(--tealg);color:var(--ink);border-radius:8px;padding:10px 12px;font-size:15px;margin-top:12px}
+.seg{display:flex;gap:18px;flex-wrap:wrap;margin:4px 0 0}
+.seg label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px;margin:0;min-height:44px}
+input[type=checkbox],input[type=radio]{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--btn)}
+.chk{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:16px;font-weight:600}
+.chk input{margin-top:2px}
+.msg{font-weight:600;color:var(--teal);margin:8px 0 0}
+.mute{color:var(--mute);font-size:14px;font-weight:400}
+a{color:var(--blue)}
+.scroll{overflow-x:auto}
+table.lib{width:100%;border-collapse:collapse;font-size:14px}
+.lib th,.lib td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.lib th{color:var(--mute);font-weight:600}
+.lib tr.here td{background:var(--tealg)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){button{transition:filter .15s}button:hover:not(:disabled){filter:brightness(1.08)}}
+</style>
+</head>
+<body>
+<header>
+<h1>Quotation and Status Update Generator</h1>
+<p>Paste the customer's email, check what was found, copy a standard reply. Nothing is sent from here: you paste the draft into Outlook and press Send yourself.</p>
+<nav role="tablist">
+<button role="tab" data-t="quote" aria-selected="true">Quotation</button>
+<button role="tab" data-t="status" aria-selected="false">Status update</button>
+<button role="tab" data-t="ack" aria-selected="false">Acknowledgement</button>
+<button role="tab" data-t="set" aria-selected="false">Settings</button>
+</nav>
+</header>
+<main>
+<datalist id="chg-names"><option value="FSC"><option value="SSC"><option value="MYC"><option value="AWB"><option value="AWB FEE"><option value="CB FEE"><option value="CC FEE"><option value="DG Fee"><option value="SCC"><option value="X-RAY"><option value="Handling"></datalist>
+
+<section id="t-quote" class="work">
+<div>
+<div class="card"><h2>1. Paste the customer's email</h2>
+<label for="q-src">Copy the email from Outlook, including the From: line if you can. You can also skip this and type the details below.<textarea id="q-src" rows="7"></textarea></label>
+<div class="row"><button class="pri" id="q-read">Read email</button><button id="q-ex">Load example</button><button id="q-clr">Clear</button></div>
+<p class="mute" id="q-exnote"></p></div>
+
+<div class="card"><h2>2. Basic information</h2>
+<div class="grid">
+<label for="q-name">Customer first name<span id="c-q-name"></span><input id="q-name"></label>
+<label for="q-email">Customer email<span id="c-q-email"></span><input id="q-email" type="email"></label>
+<label for="q-orig">Origin<span id="c-q-orig"></span><input id="q-orig" maxlength="3" autocapitalize="characters"></label>
+<label for="q-dest">Destination<span id="c-q-dest"></span><input id="q-dest" maxlength="3" autocapitalize="characters"></label>
+<label for="q-comm">Commodity<span id="c-q-comm"></span><select id="q-comm"><option value="">Choose…</option><option value="gcr">General Cargo (GCR)</option><option value="per">Perishable</option><option value="dg">Dangerous Goods</option><option value="mdp">MDP</option></select></label>
+<label for="q-sh">Special handling<span id="c-q-sh"></span><select id="q-sh"><option>None</option><option>Non-stackable</option><option>DIP</option><option>VUN</option><option>EXPRESS</option></select></label>
+<label for="q-desc">Goods description (optional)<span id="c-q-desc"></span><input id="q-desc"></label>
+<label for="q-pcs">No. of pieces<span id="c-q-pcs"></span><input id="q-pcs" inputmode="numeric"></label>
+</div>
+<div class="grid">
+<div><span class="mute">Weight entered as</span><div class="seg"><label><input type="radio" name="q-wm" id="q-wm-t" value="total" checked> Total weight</label><label><input type="radio" name="q-wm" id="q-wm-p" value="per"> Weight per piece</label></div></div>
+<label for="q-wt">Weight (kg)<span id="c-q-wt"></span><input id="q-wt" inputmode="decimal"></label>
+</div>
+<label for="q-dims">Dimensions, one line per size: L x W x H cm x pieces<span id="c-q-dims"></span><textarea id="q-dims" rows="2" class="mono"></textarea></label>
+<label class="chk"><input type="checkbox" id="q-sum" checked> Add a shipment details block (with chargeable weight) to the email</label>
+</div>
+
+<div class="card"><h2>3. Chargeable weight</h2><div id="q-calc" class="calc"></div></div>
+
+<div class="card"><h2>4. Rates: buy rate + markup = sell rate</h2>
+<p class="mute">The customer sees sell rates only. Buy rates and margin never go into the email.</p>
+<div class="int" id="q-auto"></div>
+<div class="row"><button class="pri" id="q-autob">Quote from rate cards on hand</button></div>
+<h3 style="margin-top:18px">Or paste a rate you just received</h3>
+<label for="q-rsrc">Paste the airline's buy rate here (one or more airlines). The options below fill in automatically.<textarea id="q-rsrc" rows="7" class="mono" placeholder="EK / KUL-DXB (GCR)&#10;+1000KG: RM12.90 /KG&#10;Other charges&#10;FSC: RM3.65 /C.WT&#10;AWB: RM5.00&#10;Routing: KUL-DXB&#10;Schedule: Daily"></textarea></label>
+<div class="row" style="margin-top:0"><button class="pri" id="q-rread">Fill rates from paste</button><button id="q-rex">Load example rate</button></div>
+<p class="msg" id="q-rmsg" aria-live="polite"></p>
+<p class="msg" id="q-smsg" aria-live="polite"></p>
+<div id="q-opts" style="margin-top:12px"></div>
+<div class="row"><button id="q-add">Add airline option by hand</button></div>
+</div>
+
+<div class="card" id="lib"><h2>5. Rate cards on hand</h2>
+<p class="mute">Upload your airlines' buy rate cards once. Every quote then picks up the valid cards for its route and commodity automatically. Excel (.xlsx), CSV, or a text file in the paste format. A newer upload replaces cards with the same airline, route, commodity and start date.</p>
+<label for="q-file">Upload rate card files<input type="file" id="q-file" accept=".xlsx,.xls,.csv,.txt" multiple></label>
+<div class="row" style="margin-top:0"><button id="q-tpl">Copy Excel template</button><button id="q-delexp">Delete expired cards</button><button id="q-delall">Delete all cards</button></div>
+<p class="msg" id="q-lmsg" aria-live="polite"></p>
+<details><summary class="mute" style="cursor:pointer;min-height:44px;padding:10px 0">How to lay out the Excel file</summary>
+<p class="mute">One row per airline, route and commodity. Header row with these columns (any order): <b>Carrier, Origin, Destination, Commodity, Routing, Currency, Min, +45, +100, +300, +500, +1000</b> (any "+kg" break columns you use), <b>All in</b> (Y/N), <b>Other charges</b> (e.g. <code>FSC 3.65 /C.WT; AWB 5.00; MYC 1.15 /KG (01 DEC-15 DEC)</code>), <b>Schedule</b> (lines split by | ), <b>Valid from, Valid until</b> (day/month/year), <b>Notes for customer</b>. Buy rates only. Rows marked "Example row" are ignored. "Copy Excel template" copies a ready header with two example rows: paste it into cell A1 of a new sheet.</p></details>
+<div id="q-lib"></div>
+</div>
+</div>
+<div id="q-draft" class="draft"></div>
+</section>
+
+<section id="t-status" class="work" hidden>
+<div>
+<div class="card"><h2>1. Paste the customer's email</h2>
+<label for="s-src">Paste the enquiry, or leave empty and fill the details below.<textarea id="s-src" rows="6"></textarea></label>
+<div class="row"><button class="pri" id="s-read">Read email</button><button id="s-ex">Load example</button><button id="s-clr">Clear</button></div>
+<p class="mute" id="s-exnote"></p></div>
+<div class="card"><h2>2. Shipment and status</h2>
+<div class="grid">
+<label for="s-name">Customer first name<span id="c-s-name"></span><input id="s-name"></label>
+<label for="s-email">Customer email<span id="c-s-email"></span><input id="s-email" type="email"></label>
+<label for="s-awb">AWB number<span id="c-s-awb"></span><input id="s-awb" inputmode="numeric" placeholder="250-12345675"></label>
+<label for="s-orig">Origin<span id="c-s-orig"></span><input id="s-orig" maxlength="3" autocapitalize="characters"></label>
+<label for="s-via">Transfer airport (if any)<input id="s-via" maxlength="3" autocapitalize="characters"></label>
+<label for="s-dest">Destination<span id="c-s-dest"></span><input id="s-dest" maxlength="3" autocapitalize="characters"></label>
+<label for="s-pcs">Pieces<span id="c-s-pcs"></span><input id="s-pcs" inputmode="numeric"></label>
+<label for="s-gw">Weight (kg)<span id="c-s-gw"></span><input id="s-gw" inputmode="decimal"></label>
+</div>
+<label for="s-stat">Status<select id="s-stat"></select></label>
+<div class="grid">
+<label for="s-flight">Flight number<span id="c-s-flight"></span><input id="s-flight" autocapitalize="characters" placeholder="HY554"></label>
+<label for="s-fdate">Flight date<input id="s-fdate" placeholder="16 Dec 2026"></label>
+<label for="s-time">Date and time of this update<input id="s-time" placeholder="16 Dec 2026, 11:00"></label>
+</div>
+<div id="s-delay" class="grid" hidden>
+<label for="s-reason">Reason for delay (as told by airline)<input id="s-reason"></label>
+<label for="s-new">New flight and date<input id="s-new"></label>
+</div>
+<label for="s-rem">Extra remarks (optional)<textarea id="s-rem" rows="2"></textarea></label>
+<label for="s-next">Next update by (optional)<input id="s-next" placeholder="5:00 PM today"></label>
+</div>
+</div>
+<div id="s-draft" class="draft"></div>
+</section>
+
+<section id="t-ack" class="work" hidden>
+<div>
+<div class="card"><h2>1. Paste the customer's email</h2>
+<label for="a-src">Paste the email you are acknowledging.<textarea id="a-src" rows="6"></textarea></label>
+<div class="row"><button class="pri" id="a-read">Read email</button><button id="a-ex">Load example</button><button id="a-clr">Clear</button></div>
+<p class="mute" id="a-exnote"></p></div>
+<div class="card"><h2>2. Details</h2>
+<div class="grid">
+<label for="a-name">Customer first name<span id="c-a-name"></span><input id="a-name"></label>
+<label for="a-email">Customer email<span id="c-a-email"></span><input id="a-email" type="email"></label>
+<label for="a-type">What did they send?<span id="c-a-type"></span><select id="a-type"></select></label>
+<label for="a-ref">Reference (AWB or route)<span id="c-a-ref"></span><input id="a-ref"></label>
+</div>
+<label for="a-by">We will reply by (required, never guessed)<input id="a-by" placeholder="3:00 PM today"></label>
+<label for="a-note">Extra line (optional)<textarea id="a-note" rows="2"></textarea></label>
+</div>
+</div>
+<div id="a-draft" class="draft"></div>
+</section>
+
+<section id="t-set" hidden>
+<div class="card"><h2>Your signature</h2>
+<p class="mute">Saved on this phone or computer only. Each team member enters their own details once.</p>
+<div class="grid">
+<label for="g-name">Your name as signed<input id="g-name"></label>
+<label for="g-title">Job title<input id="g-title" placeholder="Customer Service"></label>
+<label for="g-mob">Mobile (optional)<input id="g-mob" inputmode="tel"></label>
+<label for="g-ext">Extension (optional)<input id="g-ext" inputmode="numeric"></label>
+</div>
+<label for="g-company">Company name and address<textarea id="g-company" rows="3" placeholder="Company name and registration no.&#10;Street address&#10;Postcode, city, country"></textarea></label>
+<label for="g-office">Office phone and fax lines<textarea id="g-office" rows="2" placeholder="TEL: &#10;FAX: "></textarea></label>
+</div>
+<div class="card"><h2>Quotation defaults</h2>
+<div class="grid">
+<label for="g-cur">Currency label<input id="g-cur"></label>
+<label for="g-mk">Default markup per kg<input id="g-mk" inputmode="decimal"></label>
+<label for="g-orig">Default origin airport<input id="g-orig" maxlength="3" autocapitalize="characters" placeholder="e.g. KUL"></label>
+<label for="g-div">Volume divisor (cm³ per kg)<input id="g-div" inputmode="numeric"></label>
+</div>
+<label for="g-enq">Enquiry contacts (in every email)<textarea id="g-enq" rows="2" placeholder="Who customers should contact for which enquiries (optional)"></textarea></label>
+<label for="g-rem">Quotation reminder block<textarea id="g-rem" rows="9" placeholder="Standard terms for every quotation, e.g. cut-off times and cancellation rules (optional)"></textarea></label>
+</div>
+<div class="card"><h2>Back up or share settings and saved rates</h2>
+<p class="mute">Copy this text to keep a backup or send it to a colleague. They paste it here and press Load. Their own name and signature are kept.</p>
+<textarea id="g-json" rows="4" class="mono"></textarea>
+<div class="row"><button id="g-copyjson">Copy backup</button><button id="g-load">Load pasted backup</button></div>
+<p class="msg" id="g-msg"></p></div>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fdate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]:s};
+const kg=n=>n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+const f1=n=>String(Math.round(n*10)/10);
+const r2=x=>Math.round(x*100)/100;
+const MISS=t=>'[MISSING: '+t+']';
+const PREFIX={'250':'HY','176':'EK','235':'TK','232':'MH','618':'SQ'};
+const BAD=new Set(['THE','AND','FOR','PLS','ASAP','AWB','ETA','ETD','KGS','PCS','CBM','GCR','ALL','YOU','DIM','PER','BOX','RFQ','MYR','USD','SGD','FSC','SSC','DGR','MAX','MIN','NEW','HAWB','MDP','DIP','VUN']);
+const DGW=/batter|lithium|power ?pack|power ?bank|\bups\b|generator|engine|fuel|magnet|aerosol|perfume|paint|flammable|dry ice|chemical|dangerous|\bdgr?\b|\bun ?\d{4}\b/i;
+const PERW=/perishable|fresh|frozen|chilled|fruit|vegetable|seafood|\bfish\b|flower|\bmeat\b|durian/i;
+const COMM={gcr:{l:'General Cargo (GCR)',h:'GCR'},per:{l:'Perishable',h:'PERISHABLE'},dg:{l:'Dangerous Goods',h:'DANGEROUS GOODS'},mdp:{l:'MDP',h:'MDP'}};
+const CUNITS=['/KG','/C.WT','/AWB','/MAWB','/HAWB','/SHPT',''];
+const PERKG=new Set(['/KG','/C.WT']);
+
+const DEF={agent:{name:'',title:'',mob:'',ext:''},company:'',office:'',enquiry:'',reminder:'',origin:'',divisor:'6000',currency:'RM',markup:'0.30',saved:[]};
+const LS='qsg.v1';
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S=clone(DEF);
+try{const saved=JSON.parse(localStorage.getItem(LS)||'null');if(saved){S=Object.assign(S,saved);S.agent=Object.assign(clone(DEF.agent),saved.agent||{});if(!Array.isArray(S.saved))S.saved=[];delete S.rates}}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+const money=n=>S.currency+n.toFixed(2);
+const bigMoney=n=>S.currency+' '+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+const EX_Q=`To: cs@example.com
+From: daniel.lee@example.com
+
+Hi team,
+
+Please quote to DXB for below details
+Commodity: Machine Parts
+No. of Packages: 2 Boxes
+Dimensions: Box (L x W x H) – 1,200 mm x 1,000 mm x 1,100 mm x 2 boxes
+Gross weight: 1,250 kgs
+
+Regards,
+Daniel`;
+const EX_S=`From: ops@example.com
+
+Hi team,
+
+Can you update the status for AWB 250-12345675 KUL-DXB, 1 pc 1865 kgs? Flight HY554.
+
+Thanks,
+Sam`;
+const EX_A=`From: buyer@example.com
+
+Hi,
+
+Please find attached the draft AWB and packing list for our booking KUL-DXB.
+
+Regards,
+Priya`;
+
+function num(s){s=String(s??'').trim();if(!s)return NaN;if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');else s=s.replace(/,/g,'.');const v=parseFloat(s);return isFinite(v)?v:NaN}
+
+function parseDims(text,pcsHint){
+ const out=[],notes=[];
+ const re=/(\d[\d.,]*)\s*(?:(mm|cm|m)\b)?\s*[x×*]\s*(\d[\d.,]*)\s*(?:(mm|cm|m)\b)?\s*[x×*]\s*(\d[\d.,]*)\s*(?:(mm|cm|m)\b)?(?:\s*[x×*@]\s*(\d+)\s*(?:pcs?|pieces?|ctns?|cartons?|box(?:es)?|plts?|pallets?|pkgs?)?)?/gi;
+ let assumed=false;
+ for(const line of String(text||'').split(/\n/)){
+  re.lastIndex=0;let m;
+  while((m=re.exec(line))){
+   let u=(m[2]||m[4]||m[6]||'').toLowerCase();
+   if(!u){if(/\bmm\b/i.test(line))u='mm';else if(/\bcm\b/i.test(line))u='cm';else if(/\b(metres?|meters?)\b/i.test(line))u='m'}
+   if(!u){u='cm';assumed=true}
+   const f=u==='mm'?0.1:u==='m'?100:1;
+   const d=[num(m[1]),num(m[3]),num(m[5])].map(v=>Math.round(v*f*10)/10);
+   if(d.some(v=>!(v>0)))continue;
+   out.push({l:d[0],w:d[1],h:d[2],n:m[7]?parseInt(m[7],10):0});
+  }
+ }
+ if(out.length===1&&!out[0].n){out[0].n=pcsHint||1;if(!pcsHint)notes.push('Number of pieces for the dimensions not stated: read as 1.')}
+ else if(out.some(d=>!d.n)){out.forEach(d=>{if(!d.n)d.n=1});notes.push('Some dimension lines have no piece count: read as 1 each.')}
+ if(assumed){notes.push('Dimension unit not stated: read as cm.');if(out.some(d=>d.l>400||d.w>400||d.h>400))notes.push('Some dimensions are very large for cm. They may be in mm.')}
+ return {dims:out,notes};
+}
+const dimsText=ds=>ds.map(d=>`${f1(d.l)} x ${f1(d.w)} x ${f1(d.h)} cm x ${d.n}`).join('\n');
+
+function awbCheck(s){
+ const d=String(s||'').replace(/\D/g,'');
+ if(!d)return{ok:false,msg:''};
+ if(d.length!==11)return{ok:false,msg:'AWB must be 11 digits (3-digit airline prefix + 8 digits)'};
+ const pre=d.slice(0,3),ser=d.slice(3);
+ const ok=parseInt(ser.slice(0,7),10)%7===parseInt(ser[7],10);
+ return{ok,fmt:pre+'-'+ser,air:PREFIX[pre]||'',msg:ok?('Check digit OK'+(PREFIX[pre]?', '+PREFIX[pre]+' ('+pre+')':', prefix '+pre+' not in list')):'AWB check digit does not match. Re-check the number.'};
+}
+
+function parseEmail(t){
+ const v={},f={};t=String(t||'');
+ const lines=t.split(/\r?\n/).map(s=>s.trim());
+ const em=t.match(/^\s*from\s*:.*?([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/im);
+ if(em){v.email=em[1];f.email=['found']}
+ const me=(S.agent.name||'').trim().toLowerCase();
+ for(let i=0;i<lines.length&&!v.name;i++){
+  if(/^(?:best\s+|kind\s+|warm\s+)?(?:regards|thanks|thank you|cheers|br|rgds)\b[\s,.!]*$/i.test(lines[i])||/^thanks?\s*(?:&|and)\s*(?:best\s+)?regards[\s,.]*$/i.test(lines[i])){
+   for(let j=i+1;j<lines.length;j++){if(lines[j]){if(/^[A-Za-z][A-Za-z .'-]{1,30}$/.test(lines[j])&&lines[j].toLowerCase()!==me){v.name=lines[j].split(/\s+/)[0];f.name=['found','From sign-off']}break}}
+  }
+ }
+ if(!v.name&&v.email){const p=v.email.split('@')[0].split(/[._-]/)[0];if(/^[a-z]{2,}$/i.test(p)){v.name=p[0].toUpperCase()+p.slice(1).toLowerCase();f.name=['check','Guessed from email address']}}
+ const body=lines.filter(l=>!/@/.test(l)).join('\n');
+ v.body=body;
+ const pair=body.match(/\b([A-Z]{3})\s*[-\/–>]\s*([A-Z]{3})\b/);
+ if(pair&&!BAD.has(pair[1])&&!BAD.has(pair[2])){v.origin=pair[1];v.dest=pair[2];f.origin=['found'];f.dest=['found']}
+ const code=(re)=>{let m;re.lastIndex=0;while((m=re.exec(body))){const c=m[1];if(c===c.toUpperCase()&&!BAD.has(c))return c}return ''};
+ if(!v.dest){const c=code(/\b(?:to|dest(?:ination)?|pod)\s*[:\-]?\s*([A-Za-z]{3})\b/gi);if(c){v.dest=c;f.dest=['found']}}
+ if(!v.origin){const c=code(/\b(?:from|origin|ex|pol)\s*[:\-]?\s*([A-Za-z]{3})\b/gi);if(c){v.origin=c;f.origin=['found']}}
+ let m=body.match(/\b(?:commodity|description of goods|description|goods|cargo)\s*[:\-]\s*(.+)/i);if(m){v.commodity=m[1].trim();f.commodity=['found']}
+ m=body.match(/\b(?:no\.?\s*of\s*(?:packages|pkgs|pieces|pcs|ctns|cartons|boxes)|pieces|pcs|packages|pkgs|qty|quantity)\s*[:\-]\s*(\d+)/i)||body.match(/\b(\d+)\s*(?:pcs?|pieces?|boxes|box|ctns?|cartons?|pallets?|plts?|pkgs?)\b/i);
+ if(m){v.pcs=m[1];f.pcs=['found']}
+ m=body.match(/\b(?:gross\s*(?:weight|wt)|g\.?\s*w\b\.?|total\s*weight|weight|wt)\s*[:\-]?\s*(\d[\d.,]*)/i)||body.match(/\b(\d[\d.,]*)\s*kgs?\b/i);
+ if(m&&num(m[1])>0){v.gw=String(num(m[1]));f.gw=['found']}
+ const pd=parseDims(body,parseInt(v.pcs,10)||0);
+ if(pd.dims.length){v.dims=dimsText(pd.dims);f.dims=pd.notes.length?['check',pd.notes.join(' ')]:['found']}
+ const re=/\b(\d{3})[-\s]?(\d{4})[\s-]?(\d{4})\b/g;let a;
+ while((a=re.exec(body))){const c=awbCheck(a[0]);if(c.ok){v.awb=c.fmt;f.awb=['found'];break}if(!v.awb){v.awb=a[0];f.awb=['check','Check digit wrong']}}
+ m=body.match(/\b(?:flight|flt)\s*(?:no\.?)?\s*[:\-]?\s*([A-Z0-9]{2}\s?\d{2,4}[A-Z]?)\b/i);if(m){v.flight=m[1].replace(/\s/g,'').toUpperCase();f.flight=['found']}
+ return{v,f};
+}
+
+const panels={};
+async function copy(el,msg){
+ try{await navigator.clipboard.writeText(el.value);msg.textContent='Copied. Paste it into your Outlook reply, give it a last look, and press Send yourself. This app never sends anything.'}
+ catch(e){el.focus();el.select();msg.textContent='Copying was blocked here. The text is selected: press Ctrl+C, or long-press and choose Copy.'}
+}
+function panel(p){
+ $('#'+p+'-draft').innerHTML=`<div class="card"><h2>Email draft</h2>
+<ul class="iss" id="${p}-iss"></ul>
+<label for="${p}-subj">Subject<input id="${p}-subj"></label>
+<label for="${p}-body">Email body (you can edit before copying)<textarea id="${p}-body" rows="22" class="mono"></textarea></label>
+<label class="chk"><input type="checkbox" id="${p}-ok"> I have checked the customer name, numbers and wording</label>
+<div class="row"><button class="pri" id="${p}-copy">Copy email body</button><button id="${p}-copys">Copy subject</button></div>
+<p class="msg" id="${p}-msg" aria-live="polite"></p>
+<p class="mute" id="${p}-mail"></p></div>`;
+ const st={issues:[]};panels[p]=st;
+ st.upd=()=>{const blocked=st.issues.length>0||$('#'+p+'-body').value.includes('[MISSING:');const off=blocked||!$('#'+p+'-ok').checked;$('#'+p+'-copy').disabled=off;$('#'+p+'-copys').disabled=off};
+ $('#'+p+'-ok').addEventListener('change',st.upd);
+ $('#'+p+'-body').addEventListener('input',st.upd);
+ $('#'+p+'-copy').addEventListener('click',()=>copy($('#'+p+'-body'),$('#'+p+'-msg')));
+ $('#'+p+'-copys').addEventListener('click',()=>copy($('#'+p+'-subj'),$('#'+p+'-msg')));
+}
+function setDraft(p,subj,body,issues,warns,to){
+ const st=panels[p];st.issues=issues;
+ if(!S.company.trim())warns=warns.concat(['Company name and address are empty, so the signature has none. Fill them in under Settings.']);
+ body=body.replace(/[ \t]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
+ const ta=$('#'+p+'-body');
+ if(ta.value!==body){ta.value=body;$('#'+p+'-ok').checked=false;$('#'+p+'-msg').textContent=''}
+ $('#'+p+'-subj').value=subj;
+ $('#'+p+'-iss').innerHTML=issues.map(t=>`<li class="missing">Fix first: ${esc(t)}</li>`).join('')+warns.map(t=>`<li class="check">Check: ${esc(t)}</li>`).join('')+(!issues.length&&!warns.length?'<li class="found">No problems found. Read it through, tick the box, then copy.</li>':'');
+ const m=$('#'+p+'-mail');
+ const okTo=/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(to||'');
+ if(okTo&&body.length<1800)m.innerHTML=`Or <a href="mailto:${esc(to)}?subject=${encodeURIComponent(subj)}&amp;body=${encodeURIComponent(body)}">open as a new email to ${esc(to)}</a>. That starts a new email, not a reply, and you still press Send yourself.`;
+ else m.textContent=okTo?'This email is long, so copy it and paste it into your Outlook reply. That also keeps the email thread together.':'';
+ st.upd();
+}
+function sig(){const a=S.agent;return[(a.name||MISS('your name in Settings')).toUpperCase(),(a.title||'').toUpperCase(),S.company,a.mob?'MOB: '+a.mob:'',S.office,a.ext?'EXT: '+a.ext:''].filter(Boolean).join('\n')}
+const closing=rem=>['Thanks and regards,','',S.enquiry,rem?'\n'+S.reminder:'','','',sig()].join('\n');
+function setF(id,val,fl){
+ $('#'+id).value=val??'';const e=$('#c-'+id);if(!e)return;
+ const st=(val===undefined||val==='')?'missing':((fl&&fl[0])||'found');
+ e.className='chip '+st;e.textContent=(fl&&fl[1])||{found:'Found',check:'Check',missing:'Not in email'}[st];
+}
+const setChip=(id,st,txt)=>{const e=$('#c-'+id);if(e){e.className=st?'chip '+st:'';e.textContent=txt||''}};
+const clearChip=id=>setChip(id,'','');
+const needName=issues=>{if(!S.agent.name)issues.push('Your name is not set. Open Settings and enter it for the signature.')};
+
+/* ---------- Quotation ---------- */
+let qOpts=[],qGuess={};
+const newOpt=()=>({carrier:'',routing:'',markup:S.markup,valid:'',allIn:false,breaks:[{from:'',buy:''}],min:{buy:'',mk:''},charges:[],schedule:'',notes:'',example:false,pasted:false,hdr:null,cur:'',unread:[],pnotes:false});
+const isBlank=o=>!String(o.carrier||'').trim()&&!o.breaks.some(b=>String(b.buy).trim())&&!o.charges.length;
+const CURRE='(RM|MYR|USD|SGD|EUR|CNY|RMB)';
+const curFam=c=>{c=String(c||'').toUpperCase();return c==='MYR'?'RM':c==='RMB'?'CNY':c};
+function normUnit(u){u=String(u||'').toUpperCase().replace(/\s/g,'');if(!u)return'';if(/^\/(C\.?WT|CW)$/.test(u))return'/C.WT';if(/^\/KGS?$/.test(u))return'/KG';if(/^\/(SHPT|SHIPMENT|SHP)$/.test(u))return'/SHPT';if(['/AWB','/MAWB','/HAWB'].includes(u))return u;return null}
+const commFrom=s=>/gcr|general/i.test(s)?'gcr':/perish/i.test(s)?'per':/danger|\bdgr?\b/i.test(s)?'dg':/mdp/i.test(s)?'mdp':'';
+function parseRates(text){
+ const opts=[];let o=null,sched=null,group='';
+ const start=(car,orig,dest,comm)=>{o=Object.assign(newOpt(),{carrier:car,breaks:[],pasted:true,hdr:orig?{orig,dest,comm:commFrom(comm),raw:comm}:null,sched:[],notesArr:[]});opts.push(o);sched=null;group=''};
+ for(const raw of String(text||'').split(/\r?\n/)){
+  const line=raw.trim();
+  if(!line){sched=null;group='';continue}
+  let m=line.match(/^([A-Z0-9]{2})\s*\/?\s*([A-Z]{3})\s*[-–]\s*([A-Z]{3})\b\s*(?:\((.+?)\))?\s*$/);
+  if(m){start(m[1],m[2],m[3],m[4]||'');continue}
+  if(!o)start('','','','');
+  if(sched){if(/^(routing|schedule|other\s*charges?)\b/i.test(line)||/^\*/.test(line))sched=null;else{sched.push(line);continue}}
+  if(/^\*/.test(line)){o.notesArr.push(line);continue}
+  if((m=line.match(/^\+\s*(\d[\d.,]*)\s*(?:kgs?|k)\b(.*)$/i))){
+   const a=m[2].match(new RegExp(CURRE+'\\s*(\\d+(?:\\.\\d+)?)','i'));const amt=a?a[2]:(m[2].match(/(\d+\.\d+)/)||[])[1];
+   if(a&&!o.cur)o.cur=a[1].toUpperCase();
+   if(amt){o.breaks.push({from:String(num(m[1])),buy:amt});if(/all[\s-]*in/i.test(m[2]))o.allIn=true}else o.unread.push(line);
+   continue}
+  if((m=line.match(new RegExp('^(?:min(?:imum)?(?:\\s*charge)?|M)\\s*[:\\-–]\\s*(?:'+CURRE+'\\s*)?(\\d+(?:\\.\\d+)?)','i')))){o.min.buy=m[2];if(m[1]&&!o.cur)o.cur=m[1].toUpperCase();continue}
+  if((m=line.match(/^routing\s*[:\-–]?\s*(.+)$/i))){o.routing=m[1].toUpperCase().trim().replace(/\s*[-–]\s*|\s+/g,'-');continue}
+  if((m=line.match(/^schedule\s*[:\-–]?\s*(.*)$/i))){sched=o.sched;if(m[1].trim())sched.push(m[1].trim());continue}
+  if(/^other\s*charges?\s*:?$/i.test(line))continue;
+  if((m=line.match(new RegExp('^(.+?)\\s*(?::|–|-(?=\\s))\\s*'+CURRE+'\\s*(\\d+(?:\\.\\d+)?)\\s*(\\/\\s*[A-Za-z.]+)?\\s*(.*)$','i')))){
+   if(!o.cur)o.cur=m[2].toUpperCase();
+   let unit=normUnit(m[4]),note=m[5].replace(/^\(\s*|\s*\)$/g,'').trim();
+   if(unit===null){note=(m[4].replace(/\s/g,'')+' '+note).trim();unit=''}
+   o.charges.push({name:(group?group+' ':'')+m[1].trim(),buy:m[3],mk:'0',unit,note});continue}
+  if((m=line.match(/^([A-Za-z][\w .&\/()-]*?)\s*:\s*$/))){group=m[1].trim();continue}
+  if(/^\*|^subject to|^rates?\b|^all flights?\b/i.test(line)){o.notesArr.push(line);continue}
+  o.unread.push(line);
+ }
+ opts.forEach(x=>{x.schedule=x.sched.join('\n');x.notes=x.notesArr.join('\n');x.pnotes=x.notesArr.length>0;delete x.sched;delete x.notesArr;if(!x.breaks.length)x.breaks=[{from:'',buy:''}]});
+ return opts.filter(x=>x.carrier||x.breaks.some(b=>b.buy)||x.charges.length||x.unread.length);
+}
+const EX_RATE=`EK / KUL-DXB (GCR)
++1000.0K onwards – RM 12.90/KG
+Other Charges:
+FSC – RM 3.65/C.WT ( EFF 09DEC FSC REVISED TO RM 3.30/KG )
+CB FEE – RM 31.50/MAWB
+CC FEE – RM 31.50/HAWB
+AWB FEE – RM 5.00
+
+Routing: KUL-DXB
+Schedule: Daily
+
+Subject to rates changes and space availability.`;
+function rRead(isEx){
+ const got=parseRates($('#q-rsrc').value);
+ if(!got.length){$('#q-rmsg').textContent='No rates found in the pasted text. Check it has lines like "+100KG: RM3.55 /KG".';return}
+ if(isEx)got.forEach(x=>x.example=true);
+ if(!qOpts.length||qOpts.every(x=>x.example||isBlank(x)))qOpts=got;else qOpts=qOpts.concat(got);
+ const q=$('#q-comm');if(!q.value){const c=got.map(x=>x.hdr&&x.hdr.comm).find(Boolean);if(c){q.value=c;setChip('q-comm','check','From airline rate: check')}}
+ if(!$('#q-orig').value.trim()&&got[0].hdr){$('#q-orig').value=got[0].hdr.orig;setChip('q-orig','check','From airline rate')}
+ if(!$('#q-dest').value.trim()&&got[0].hdr){$('#q-dest').value=got[0].hdr.dest;setChip('q-dest','check','From airline rate')}
+ renderOpts();qGen();
+ const un=got.reduce((a,x)=>a+x.unread.length,0);
+ $('#q-rmsg').textContent=`Filled ${got.length} airline option${got.length>1?'s':''}: `+got.map(x=>`${x.carrier||'?'} (${x.breaks.filter(b=>b.buy).length} weight break${x.breaks.filter(b=>b.buy).length===1?'':'s'}, ${x.charges.length} charge${x.charges.length===1?'':'s'})`).join(', ')+'.'+(un?` ${un} line${un>1?'s were':' was'} not understood: see the amber box in the option.`:'')+' Markup added: check the sell rates below.';
+}
+const newChg=()=>({name:'',buy:'',mk:'0',unit:'/KG',note:''});
+
+function optHTML(o,i){
+ return `<div class="opt" data-o="${i}">
+<div class="ohead"><h3>Option ${i+1}${o.example?' <span class="chip check">Example figures, not real rates</span>':o.pasted?' <span class="chip found">Filled from paste</span>':''}</h3><div class="row" style="margin:0"><button class="sm" data-act="save">Save for reuse</button><button class="sm" data-act="dup">Duplicate</button><button class="sm" data-act="del">Remove</button></div></div>
+<div class="grid">
+<label>Carrier (2-letter code)<input data-f="carrier" maxlength="2" autocapitalize="characters" value="${esc(o.carrier)}"></label>
+<label>Routing<input data-f="routing" autocapitalize="characters" placeholder="e.g. KUL-LHR-ORD" value="${esc(o.routing)}"></label>
+<label>Airfreight markup per kg (${esc(S.currency)})<input data-f="markup" inputmode="decimal" value="${esc(o.markup)}"></label>
+<label>Rate valid until (optional)<input type="date" data-f="valid" value="${esc(o.valid)}"></label>
+</div>
+${o.unread&&o.unread.length?`<div class="int" style="background:var(--ambg)"><b>Not understood from the paste, so left out of the email.</b> Add these by hand if they matter:<br>${o.unread.map(esc).join('<br>')}</div>`:''}
+<label class="chk" style="margin-top:8px"><input type="checkbox" data-f="allIn"${o.allIn?' checked':''}> Rate is all-in (shows "/KG ALL IN")</label>
+<h4>Airfreight weight breaks</h4>
+${o.breaks.map((b,j)=>`<div class="rowg"><label>From (kg)<input data-b="${j}" data-f="from" inputmode="numeric" value="${esc(b.from)}" placeholder="100"></label><label>Buy per kg<input data-b="${j}" data-f="buy" inputmode="decimal" value="${esc(b.buy)}"></label><div><span class="mute">Sell per kg</span><div class="sell" data-out="b${j}">-</div></div><button class="sm" data-act="delb" data-j="${j}">Remove</button></div>`).join('')}
+<div class="row"><button class="sm" data-act="addb">Add weight break</button></div>
+<div class="rowg" style="margin-top:8px"><label>Minimum charge, buy (optional)<input data-m="1" data-f="buy" inputmode="decimal" value="${esc(o.min.buy)}"></label><label>Markup on minimum<input data-m="1" data-f="mk" inputmode="decimal" value="${esc(o.min.mk)}" placeholder="0"></label><div><span class="mute">Sell minimum</span><div class="sell" data-out="min">-</div></div></div>
+<h4>Other charges</h4>
+${o.charges.map((c,j)=>`<div class="rowg"><label>Charge<input data-c="${j}" data-f="name" list="chg-names" value="${esc(c.name)}"></label><label>Buy<input data-c="${j}" data-f="buy" inputmode="decimal" value="${esc(c.buy)}"></label><label>Markup<input data-c="${j}" data-f="mk" inputmode="decimal" value="${esc(c.mk)}"></label><div><span class="mute">Sell</span><div class="sell" data-out="c${j}">-</div></div><label>Per<select data-c="${j}" data-f="unit">${CUNITS.map(u=>`<option value="${u}"${u===c.unit?' selected':''}>${u||'flat'}</option>`).join('')}</select></label><label>Note (optional)<input data-c="${j}" data-f="note" value="${esc(c.note)}" placeholder="01 DEC-15 DEC"></label><button class="sm" data-act="delc" data-j="${j}">Remove</button></div>`).join('')||'<p class="mute">No other charges yet.</p>'}
+<div class="row"><button class="sm" data-act="addc">Add charge</button></div>
+<div class="grid" style="margin-top:12px"><label>Schedule (one line per sector)<textarea data-f="schedule" rows="2" placeholder="Daily">${esc(o.schedule)}</textarea></label><label>Extra notes for customer (optional)<textarea data-f="notes" rows="2">${esc(o.notes)}</textarea></label></div>
+<div class="int" data-out="int"></div>
+</div>`;
+}
+function renderOpts(){$('#q-opts').innerHTML=qOpts.map(optHTML).join('')||'<p class="mute">No airline options yet. Add one, or add a saved rate.</p>'}
+
+function optCalc(o,cw){
+ const mk=num(o.markup),mkv=isFinite(mk)?mk:0;
+ const br=o.breaks.map((b,j)=>{const from=num(b.from),buy=num(b.buy);return{j,from,buy,sell:isFinite(buy)?r2(buy+mkv):NaN,blank:!String(b.from).trim()&&!String(b.buy).trim()}});
+ const minBuy=num(o.min.buy),minMk=num(o.min.mk);
+ const minSell=isFinite(minBuy)?r2(minBuy+(isFinite(minMk)?minMk:0)):NaN;
+ const ch=o.charges.map((c,j)=>{const buy=num(c.buy),m=num(c.mk);return{j,c,buy,mk:isFinite(m)?m:0,sell:isFinite(buy)?r2(buy+(isFinite(m)?m:0)):NaN,blank:!c.name.trim()&&!String(c.buy).trim()}});
+ const good=br.filter(b=>isFinite(b.from)&&isFinite(b.buy)).sort((a,b)=>a.from-b.from);
+ const app=cw?good.filter(b=>b.from<=cw).pop():null;
+ return{mk,br,good,app,minBuy,minSell,ch};
+}
+
+function qRead(){
+ const {v,f}=parseEmail($('#q-src').value);
+ setF('q-name',v.name,f.name);setF('q-email',v.email,f.email);
+ if(v.origin)setF('q-orig',v.origin,f.origin);else if(S.origin)setF('q-orig',S.origin,['check','Not in email: default '+S.origin]);else setF('q-orig','');
+ setF('q-dest',v.dest,f.dest);
+ setF('q-desc',v.commodity,f.commodity);
+ const txt=(v.commodity||'')+'\n'+v.body;
+ let c='',cf=null;
+ if(/general cargo|\bgcr\b/i.test(txt)&&!DGW.test(txt)){c='gcr';cf=['found']}
+ else if(DGW.test(txt)){cf=['check','May be DG: choose']}
+ else if(PERW.test(txt)){c='per';cf=['check','Guessed: check']}
+ else if(/\bmdp\b/i.test(txt)){c='mdp';cf=['found']}
+ $('#q-comm').value=c;setChip('q-comm',cf?cf[0]:'missing',cf?cf[1]:'Choose');
+ let sh='None';
+ if(/non[- ]?stack/i.test(txt))sh='Non-stackable';else if(/\bdip\b|diplomatic/i.test(txt))sh='DIP';else if(/\bvun\b|vulnerable/i.test(txt))sh='VUN';else if(/\bexpress\b/i.test(txt))sh='EXPRESS';
+ $('#q-sh').value=sh;if(sh!=='None')setChip('q-sh','check','Guessed: check');else clearChip('q-sh');
+ setF('q-pcs',v.pcs,f.pcs);
+ $('#q-wm-t').checked=true;setF('q-wt',v.gw,f.gw);setF('q-dims',v.dims,f.dims);
+ qGuess={name:f.name&&f.name[0]==='check',orig:!v.origin&&!!S.origin};
+ renderSaved();autoQuote(false);qGen();
+}
+
+function qGen(){
+ const g=id=>$('#'+id).value.trim();
+ const name=g('q-name'),to=g('q-email'),orig=g('q-orig').toUpperCase(),dest=g('q-dest').toUpperCase(),desc=g('q-desc'),pcs=parseInt(g('q-pcs'),10)||0,wt=num(g('q-wt'));
+ const C=COMM[g('q-comm')],sh=g('q-sh')||'None',per=$('#q-wm-p').checked;
+ const gw=per?(pcs?wt*pcs:NaN):wt;
+ const pd=parseDims(g('q-dims'),pcs),dims=pd.dims;
+ const div=num(S.divisor)||6000;
+ const dpcs=dims.reduce((a,d)=>a+d.n,0);
+ const vol=dims.reduce((a,d)=>a+d.l*d.w*d.h*d.n,0)/div;
+ const cw=gw>0?Math.ceil(Math.max(gw,vol)*2)/2:0;
+ const issues=[],warns=[];
+ needName(issues);
+ if(!name)issues.push('Customer name');
+ if(!/^[A-Z]{3}$/.test(orig))issues.push('Origin (3-letter airport code)');
+ if(!/^[A-Z]{3}$/.test(dest))issues.push('Destination (3-letter airport code)');
+ if(!C)issues.push('Commodity: choose General Cargo, Perishable, Dangerous Goods or MDP');
+ if(!pcs)issues.push('Number of pieces');
+ if(!(wt>0))issues.push(per?'Weight per piece':'Total weight');
+ if(!dims.length)issues.push('Dimensions');
+ if(qGuess.name&&name)warns.push(`Customer name "${name}" was guessed from the email address.`);
+ if(qGuess.orig)warns.push(`Origin is not in the email, so ${orig||S.origin} is used. Confirm the pickup airport.`);
+ if(desc&&DGW.test(desc)&&g('q-comm')!=='dg')warns.push(`"${desc}" may contain batteries or other dangerous goods. Confirm with the customer (MSDS or UN number) before quoting it as non-DG.`);
+ if(sh!=='None')warns.push(`Special handling ${sh.toUpperCase()}: confirm the airline accepts it and whether extra charges apply.`);
+ pd.notes.forEach(n=>warns.push(n));
+ if(pcs&&dpcs&&pcs!==dpcs)warns.push(`Pieces (${pcs}) do not match the dimension lines (${dpcs} pieces).`);
+
+ $('#q-calc').innerHTML=gw>0?`<div class="big">${kg(cw)} kg</div><p class="mute">Chargeable weight is the higher of gross weight (${kg(gw)} kg${per?` = ${kg(wt)} kg × ${pcs} pcs`:''}) and volume weight (${dims.length?kg(vol)+' kg':'unknown'}), rounded up to the next 0.5 kg.</p>${dims.length?`<p class="mute">Volume weight = ${dims.map(d=>`${f1(d.l)} × ${f1(d.w)} × ${f1(d.h)} cm × ${d.n}`).join(' + ')} ÷ ${div} = ${kg(vol)} kg</p>`:''}`:'<p class="mute">Enter pieces and weight to see the chargeable weight.</p>';
+
+ const lane=orig+'-'+dest;
+ const H=C?C.h:MISS('commodity');
+ if(!qOpts.length)issues.push('Add at least one airline option');
+ const blocks=[];
+ qOpts.forEach((o,i)=>{
+  const k=optCalc(o,cw);
+  const car=String(o.carrier||'').toUpperCase().trim();
+  const tag=`Option ${i+1}${car?' ('+car+')':''}: `;
+  const box=document.querySelector(`#q-opts [data-o="${i}"]`);
+  if(box){
+   k.br.forEach(b=>{const e=box.querySelector(`[data-out="b${b.j}"]`);if(e)e.textContent=isFinite(b.sell)?money(b.sell):'-'});
+   const me=box.querySelector('[data-out="min"]');if(me)me.textContent=isFinite(k.minSell)?money(k.minSell):'-';
+   k.ch.forEach(c=>{const e=box.querySelector(`[data-out="c${c.j}"]`);if(e)e.textContent=isFinite(c.sell)?money(c.sell)+(c.c.unit?' '+c.c.unit:''):'-'});
+   const ie=box.querySelector('[data-out="int"]');
+   if(ie){
+    if(cw&&(k.app||isFinite(k.minSell))){
+     const fb=Math.max(isFinite(k.minBuy)?k.minBuy:0,k.app?cw*k.app.buy:0),fs=Math.max(isFinite(k.minSell)?k.minSell:0,k.app?cw*k.app.sell:0);
+     const minUsed=isFinite(k.minSell)&&(!k.app||k.minSell>=cw*k.app.sell);
+     const cm=k.ch.filter(c=>isFinite(c.buy)).reduce((a,c)=>a+c.mk*(PERKG.has(c.c.unit)?cw:1),0);
+     ie.innerHTML=`<b>Internal only, not in the email.</b> At ${kg(cw)} kg chargeable, ${minUsed?'the minimum charge applies':`the +${k.app.from} kg break applies: buy ${money(k.app.buy)} → sell ${money(k.app.sell)} per kg`}. Airfreight sell about ${esc(bigMoney(fs))}. Estimated margin about <b>${esc(bigMoney(fs-fb+cm))}</b> (airfreight ${esc(bigMoney(fs-fb))}${cm?` + charges ${esc(bigMoney(cm))}`:''}; per-AWB and per-shipment charges counted once).`;
+    }else ie.innerHTML=cw?'<b>Internal only.</b> No weight break covers this chargeable weight yet.':'<b>Internal only.</b> Margin shows once weight and buy rates are in.';
+   }
+  }
+  if(o.example)issues.push(tag+'has example figures. Enter the real buy rates.');
+  if(!/^[A-Z0-9]{2}$/.test(car))issues.push(tag+'carrier 2-letter code');
+  if(!isFinite(k.mk))issues.push(tag+'markup per kg must be a number');
+  else if(k.mk<0)warns.push(tag+'markup is negative, so the sell rate is below buy.');
+  if(!k.good.length)issues.push(tag+'at least one weight break with a buy rate');
+  k.br.forEach(b=>{if(!b.blank&&!(isFinite(b.from)&&isFinite(b.buy)))issues.push(tag+'weight break row '+(b.j+1)+' needs both "From" and "Buy"')});
+  if(new Set(k.good.map(b=>b.from)).size<k.good.length)issues.push(tag+'two weight breaks start at the same kg');
+  k.ch.forEach(c=>{if(!c.blank&&(!c.c.name.trim()||!isFinite(c.buy)))issues.push(tag+'charge row '+(c.j+1)+' needs a name and a buy amount')});
+  if(o.valid&&o.valid<today)issues.push(tag+'rate expired on '+fdate(o.valid)+'. Get a new rate.');
+  if(cw&&k.good.length&&!k.app&&!isFinite(k.minSell))warns.push(tag+`chargeable weight ${kg(cw)} kg is below the lowest break (+${k.good[0].from} kg) and there is no minimum charge.`);
+  const route=String(o.routing||'').toUpperCase().replace(/\s/g,'')||lane;
+  if(!/^[A-Z]{3}(-[A-Z]{3})+$/.test(route))warns.push(tag+'routing should look like KUL-LHR-ORD.');
+  else if(/^[A-Z]{3}$/.test(orig)&&/^[A-Z]{3}$/.test(dest)&&(!route.startsWith(orig)||!route.endsWith(dest)))warns.push(tag+`routing ${route} does not start at ${orig} and end at ${dest}.`);
+  const L=[`${car||MISS('carrier')} / ${lane} (${H})`];
+  if(sh!=='None')L.push(`Special handling: ${sh.toUpperCase()}`);
+  if(o.hdr&&/^[A-Z]{3}$/.test(orig)&&/^[A-Z]{3}$/.test(dest)&&(o.hdr.orig!==orig||o.hdr.dest!==dest))warns.push(tag+`the pasted rate is for ${o.hdr.orig}-${o.hdr.dest}, but this quote is ${lane}.`);
+  if(o.hdr&&o.hdr.comm&&C&&o.hdr.comm!==g('q-comm'))warns.push(tag+`the pasted rate is for ${o.hdr.raw}, but this quote is ${C.l}.`);
+  if(o.cur&&curFam(o.cur)!==curFam(S.currency))issues.push(tag+`the pasted rate is in ${o.cur}, but quotes are in ${S.currency}. Convert it first.`);
+  if(o.unread&&o.unread.length)warns.push(tag+`${o.unread.length} pasted line(s) were not understood and are left out.`);
+  if(o.pnotes&&String(o.notes||'').trim())warns.push(tag+'airline notes from the paste are in the email. Remove anything meant only for us.');
+  const extra=String(o.notes||'')+'\n'+String(o.schedule||'');
+  k.good.forEach(b=>{if(b.sell!==b.buy&&new RegExp('(^|[^\\d.])'+b.buy.toFixed(2).replace('.','\\.')+'(?![\\d])').test(extra))issues.push(tag+`the notes or schedule show the buy rate ${b.buy.toFixed(2)}. Remove it.`)});
+  k.good.forEach(b=>L.push(`+${b.from}KG: ${money(b.sell)} /KG${o.allIn?' ALL IN':''}`));
+  if(isFinite(k.minSell))L.push(`MIN: ${money(k.minSell)}`);
+  const ch=k.ch.filter(c=>c.c.name.trim()&&isFinite(c.buy));
+  if(ch.length){L.push('','Other charges');ch.forEach(c=>L.push(`${c.c.name.trim()}: ${money(c.sell)}${c.c.unit?' '+c.c.unit:''}${c.c.note.trim()?' ('+c.c.note.trim()+')':''}`))}
+  L.push('',`Routing: ${route}`);
+  const sc=String(o.schedule||'').trim();
+  if(sc)L.push(sc.includes('\n')?'Schedule:\n'+sc:'Schedule: '+sc);
+  if(o.valid)L.push(`Validity: until ${fdate(o.valid)}`);
+  if(String(o.notes||'').trim())L.push('',o.notes.trim());
+  blocks.push(L.join('\n'));
+ });
+
+ const B=[`Hi ${name||MISS('customer name')},`,'','Please find rate as below.',''];
+ if($('#q-sum').checked){
+  B.push('SHIPMENT DETAILS',`Commodity: ${C?C.l:MISS('commodity')}${desc?' - '+desc:''}`);
+  if(sh!=='None')B.push(`Special handling: ${sh.toUpperCase()}`);
+  B.push(`Pieces: ${pcs||MISS('pieces')}`);
+  if(dims.length)B.push('Dimensions: '+dims.map(d=>`${f1(d.l)} x ${f1(d.w)} x ${f1(d.h)} CM x ${d.n} PC${d.n>1?'S':''}`).join(' / '));
+  B.push(`Gross weight: ${gw>0?kg(gw)+' KG'+(per?` (${kg(wt)} KG PER PIECE)`:''):MISS('weight')}`);
+  if(dims.length&&gw>0)B.push(`Volume weight: ${kg(vol)} KG`,`Chargeable weight: ${kg(cw)} KG`);
+  B.push('');
+ }
+ B.push(blocks.join('\n\n\n'),'','',closing(true));
+ const subj=`Rate quotation ${lane} (${C?C.h:'commodity'})${desc?' - '+desc:''}${gw>0?' - '+(pcs?pcs+' PC / ':'')+kg(gw)+' KG':''}`;
+ setDraft('q',subj,B.join('\n'),issues,warns,to);
+}
+
+/* ---------- Rate card library + auto-quote ---------- */
+const curLane=()=>($('#q-orig').value.trim()+'-'+$('#q-dest').value.trim()).toUpperCase();
+const cardKey=s=>[s.carrier,s.lane,s.comm||'',s.validFrom||''].join('|');
+function addCards(cards){let n=0,u=0;cards.forEach(c=>{const k=S.saved.findIndex(s=>cardKey(s)===cardKey(c));if(k>=0){S.saved[k]=c;u++}else{S.saved.push(c);n++}});save();return{n,u}}
+function cardStatus(s){if(s.valid&&s.valid<today)return['missing','Expired '+fdate(s.valid)];if(s.validFrom&&s.validFrom>today)return['check','Starts '+fdate(s.validFrom)];return['found',s.valid?'Valid to '+fdate(s.valid):'No end date']}
+function optFromCard(s){
+ const o=Object.assign(newOpt(),clone(s));
+ ['lane','comm','savedOn','src','validFrom','auto','edited'].forEach(k=>delete o[k]);
+ o.example=false;o.pasted=false;o.pnotes=false;o.unread=s.unread||[];
+ o.hdr={orig:s.lane.slice(0,3),dest:s.lane.slice(4),comm:s.comm||'',raw:(COMM[s.comm]||{}).l||''};
+ return o;
+}
+function renderSaved(){
+ const lane=curLane();
+ const list=S.saved.map((s,i)=>({s,i})).sort((a,b)=>((b.s.lane===lane)-(a.s.lane===lane))||a.s.lane.localeCompare(b.s.lane)||a.s.carrier.localeCompare(b.s.carrier));
+ const exp=S.saved.filter(s=>s.valid&&s.valid<today).length;
+ $('#q-lib').innerHTML=list.length?`<p><b>${list.length}</b> rate card${list.length>1?'s':''} on hand${exp?`, <span class="n-missing">${exp} expired</span>`:''}. Cards for this quote's route are highlighted.</p><div class="scroll"><table class="lib"><thead><tr><th>Airline</th><th>Route</th><th>Commodity</th><th>Buy rates</th><th>Status</th><th>Source</th><th></th></tr></thead><tbody>${list.map(({s,i})=>{const st=cardStatus(s);const br=s.breaks.filter(b=>String(b.buy).trim()).map(b=>'+'+b.from+': '+b.buy).join(', ')+(s.min&&s.min.buy?(s.breaks.length?', ':'')+'MIN '+s.min.buy:'');return `<tr${s.lane===lane?' class="here"':''}><td>${esc(s.carrier)}</td><td>${esc(s.lane)}</td><td>${esc((COMM[s.comm]||{}).h||'Any')}</td><td>${esc(br||'-')}</td><td><span class="chip ${st[0]}" style="margin:0">${esc(st[1])}</span></td><td class="mute">${esc(s.src||'')}</td><td><div class="row" style="margin:0;flex-wrap:nowrap"><button class="sm" data-add="${i}">Add</button><button class="sm" data-ldel="${i}">Delete</button></div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="mute">No rate cards yet. Upload a file above, or fill an option in section 4 and tap "Save for reuse".</p>';
+}
+function qCW(){
+ const g=id=>$('#'+id).value.trim();const pcs=parseInt(g('q-pcs'),10)||0,wt=num(g('q-wt'));
+ const gw=$('#q-wm-p').checked?(pcs?wt*pcs:NaN):wt;const dims=parseDims(g('q-dims'),pcs).dims;
+ const vol=dims.reduce((a,d)=>a+d.l*d.w*d.h*d.n,0)/(num(S.divisor)||6000);
+ return gw>0?Math.ceil(Math.max(gw,vol)*2)/2:0;
+}
+function autoQuote(force){
+ const comm=$('#q-comm').value,lane=curLane(),box=$('#q-auto');
+ const edited=qOpts.some(o=>o.auto&&o.edited);
+ const swap=list=>{if(force||!edited){const keep=qOpts.filter(o=>!o.auto&&!o.example&&!isBlank(o));qOpts=list.concat(keep);if(!qOpts.length)qOpts=[newOpt()];renderOpts()}};
+ if(!S.saved.length){box.innerHTML='<b>No rate cards on hand yet.</b> Upload them in section 5, and every quote fills in automatically. Until then, paste a rate below or enter one by hand.';return}
+ if(!/^[A-Z]{3}-[A-Z]{3}$/.test(lane)){box.innerHTML='Enter origin and destination to quote from the rate cards on hand.';swap([]);return}
+ const on=S.saved.filter(s=>s.lane===lane);
+ if(!on.length){box.innerHTML=`<b>No rate cards on hand for ${esc(lane)}.</b> Paste a rate below or enter one by hand.`;swap([]);return}
+ if(!comm){box.innerHTML=`<b>${on.length} rate card${on.length>1?'s':''} on hand for ${esc(lane)}.</b> Choose the commodity in section 2 to quote them.`;swap([]);return}
+ const cw=qCW(),use=[],skip=[];
+ for(const s of on){
+  const nm=s.carrier+' '+((COMM[s.comm]||{}).h||'any');
+  if(s.comm&&s.comm!==comm){skip.push(`${nm} (different commodity)`);continue}
+  if(s.valid&&s.valid<today){skip.push(`${nm} (expired ${fdate(s.valid)})`);continue}
+  if(s.validFrom&&s.validFrom>today){skip.push(`${nm} (starts ${fdate(s.validFrom)})`);continue}
+  if(s.cur&&curFam(s.cur)!==curFam(S.currency)){skip.push(`${nm} (in ${s.cur})`);continue}
+  const o=optFromCard(s),k=optCalc(o,cw);
+  if(cw&&!k.app&&!isFinite(k.minSell)){skip.push(`${nm} (no rate for ${kg(cw)} kg; lowest break +${k.good[0]?k.good[0].from:'?'} kg)`);continue}
+  use.push({o,s,sell:k.app?k.app.sell:Infinity});
+ }
+ const best={};use.forEach(x=>{const key=x.s.carrier+'|'+(x.s.comm||'');if(!best[key]||(x.s.validFrom||'')>(best[key].s.validFrom||''))best[key]=x});
+ const fin=Object.values(best).sort((a,b)=>a.sell-b.sell);
+ use.filter(x=>!fin.includes(x)).forEach(x=>skip.push(`${x.s.carrier} older card (newer one used)`));
+ swap(fin.map(x=>Object.assign(x.o,{auto:true})));
+ box.innerHTML=`<b>Rate cards on hand for ${esc(lane)} (${esc(COMM[comm].h)}):</b> ${fin.length?'quoted '+esc(fin.map(x=>x.s.carrier).join(', '))+(fin.length>1?', cheapest first':'')+'.':'none usable.'}${skip.length?' Not used: '+esc(skip.join('; '))+'.':''}${edited&&!force?' <b>You edited an auto-filled option, so it was not refreshed.</b> Tap the button to refresh.':''}`;
+}
+function pDate(v){
+ if(v===''||v==null)return{ok:true,d:''};
+ if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000);return{ok:true,d:d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')}}
+ const s=String(v).trim();let m;
+ const mk=(y,mo,da)=>{y=+y;if(y<100)y+=2000;mo=+mo;da=+da;if(!(mo>=1&&mo<=12&&da>=1&&da<=31))return{ok:false};return{ok:true,d:y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0')}};
+ if((m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)))return mk(m[1],m[2],m[3]);
+ if((m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/)))return mk(m[3],m[2],m[1]);
+ if((m=s.match(/^(\d{1,2})[\s\-]*([A-Za-z]{3})[A-Za-z]*[\s\-,]*(\d{2,4})$/))){const i=MON.findIndex(x=>x.toLowerCase()===m[2].toLowerCase());if(i>=0)return mk(m[3],i+1,m[1])}
+ return{ok:false};
+}
+const numStr=v=>{if(typeof v==='number')return isFinite(v)?String(v):'';const x=num(String(v??'').replace(/^\s*(RM|MYR)\s*/i,''));return isFinite(x)?String(x):''};
+function parseChargeCell(t){
+ const charges=[],unread=[];
+ String(t||'').split(/;|\n/).map(s=>s.trim()).filter(Boolean).forEach(seg=>{
+  const m=seg.match(/^(.*[^\d.])\s*(\d+(?:\.\d+)?)\s*(\/\s*[A-Za-z.]+)?\s*(\(.*\))?\s*$/);
+  if(!m){unread.push(seg);return}
+  const name=m[1].replace(new RegExp('[\\s:\\-–]*'+CURRE+'?[\\s:\\-–]*$','i'),'').trim();
+  if(!name){unread.push(seg);return}
+  let unit=normUnit(m[3]),note=(m[4]||'').replace(/^\(\s*|\s*\)$/g,'').trim();
+  if(unit===null){note=(m[3].replace(/\s/g,'')+' '+note).trim();unit=''}
+  charges.push({name,buy:String(+m[2]),mk:'0',unit,note});
+ });
+ return{charges,unread};
+}
+const COLS=[['carrier',/^(carrier|airline)/i],['origin',/^(orig|from$|pol)/i],['dest',/^(dest|to$|pod)/i],['comm',/commodity|product|cargo type/i],['routing',/rout/i],['cur',/curr/i],['min',/^min/i],['allIn',/all.?in/i],['validFrom',/valid.?from|effective|^eff/i],['valid',/valid.?(until|to|till)|expir|^valid$/i],['charges',/charges|surcharge/i],['schedule',/schedule|frequen|flights?/i],['notes',/notes?|remarks?/i]];
+function parseSheet(rows,src){
+ const cards=[],skipped=[];
+ const hi=rows.slice(0,15).findIndex(r=>r.some(c=>/carrier|airline/i.test(String(c)))&&r.some(c=>/orig|from|pol/i.test(String(c))));
+ if(hi<0){skipped.push(src+': no header row with Carrier and Origin columns');return{cards,skipped}}
+ const col={},brk=[];
+ rows[hi].map(c=>String(c).trim()).forEach((h,i)=>{if(!h)return;const b=h.match(/^\+?\s*(\d+(?:\.\d+)?)\s*(?:kgs?|k)?$/i);if(b){brk.push({i,from:String(+b[1])});return}const k=COLS.find(([key,re])=>col[key]===undefined&&re.test(h));if(k)col[k[0]]=i});
+ if(!brk.length&&col.min===undefined){skipped.push(src+': no weight break columns such as +100 or +300');return{cards,skipped}}
+ const raw=(row,k)=>col[k]===undefined?'':row[col[k]];
+ for(let r=hi+1;r<rows.length;r++){
+  const row=rows[r];const cell=k=>String(raw(row,k)??'').trim();
+  if(!row||row.every(c=>String(c??'').trim()===''))continue;
+  if(row.some(c=>/example row/i.test(String(c??''))))continue;
+  const at=`${src} row ${r+1}`;
+  const car=cell('carrier').toUpperCase(),o=cell('origin').toUpperCase(),d=cell('dest').toUpperCase();
+  if(!/^[A-Z0-9]{2}$/.test(car)||!/^[A-Z]{3}$/.test(o)||!/^[A-Z]{3}$/.test(d)){skipped.push(`${at}: carrier, origin or destination missing or not a code`);continue}
+  const tag=`${at} (${car} ${o}-${d})`;
+  if(brk.some(b=>String(row[b.i]??'').trim()!==''&&numStr(row[b.i])==='')){skipped.push(`${tag}: a rate cell is not a number`);continue}
+  const breaks=brk.map(b=>({from:b.from,buy:numStr(row[b.i])})).filter(b=>b.buy!=='');
+  const minb=numStr(raw(row,'min'));
+  if(!breaks.length&&!minb){skipped.push(`${tag}: no buy rates`);continue}
+  const ct=cell('comm'),comm=commFrom(ct);
+  if(ct&&!comm){skipped.push(`${tag}: commodity "${ct}" is not General Cargo, Perishable, Dangerous Goods or MDP`);continue}
+  const vf=pDate(raw(row,'validFrom')),vu=pDate(raw(row,'valid'));
+  if(!vf.ok||!vu.ok){skipped.push(`${tag}: date not understood (use day/month/year)`);continue}
+  const ch=parseChargeCell(cell('charges'));
+  cards.push({carrier:car,lane:o+'-'+d,comm,routing:cell('routing').toUpperCase().replace(/\s*[-–]\s*|\s+/g,'-'),cur:cell('cur').toUpperCase(),allIn:/^(y|yes|true|1)$/i.test(cell('allIn')),valid:vu.d,validFrom:vf.d,breaks,min:{buy:minb,mk:''},charges:ch.charges,unread:ch.unread,schedule:cell('schedule').split(/\s*\|\s*|\n/).filter(Boolean).join('\n'),notes:cell('notes'),src,savedOn:today});
+ }
+ return{cards,skipped};
+}
+function cardFromOpt(o,src){
+ if(!o.hdr||!o.carrier)return{err:'a rate without an airline header line like "EK / KUL-DXB (GCR)"'};
+ const c=clone(o);['hdr','pasted','pnotes','example','markup','auto','edited'].forEach(k=>delete c[k]);
+ c.breaks=c.breaks.filter(b=>String(b.buy).trim());
+ return Object.assign(c,{lane:o.hdr.orig+'-'+o.hdr.dest,comm:o.hdr.comm,validFrom:'',src,savedOn:today});
+}
+let XLSXp=null;
+function loadXLSX(){return XLSXp||(XLSXp=new Promise((res,rej)=>{if(window.XLSX)return res(window.XLSX);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>res(window.XLSX);s.onerror=()=>{XLSXp=null;rej(new Error('could not load the Excel reader. Check the internet connection, or save the sheet as CSV'))};document.head.appendChild(s)}))}
+async function importFiles(files){
+ const msg=$('#q-lmsg');msg.textContent=`Reading ${files.length} file${files.length>1?'s':''}…`;
+ const all=[],skipped=[];
+ for(const f of files){
+  try{
+   if(/\.txt$/i.test(f.name)){parseRates(await f.text()).forEach(o=>{const c=cardFromOpt(o,f.name);if(c.err)skipped.push(f.name+': '+c.err);else all.push(c)})}
+   else{
+    const X=await loadXLSX();
+    const wb=/\.csv$/i.test(f.name)?X.read(await f.text(),{type:'string',raw:true}):X.read(await f.arrayBuffer(),{type:'array'});
+    for(const sn of wb.SheetNames){const rows=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''});const r=parseSheet(rows,f.name+(wb.SheetNames.length>1?' / '+sn:''));all.push(...r.cards);skipped.push(...r.skipped)}
+   }
+  }catch(err){skipped.push(f.name+': '+err.message)}
+ }
+ const {n,u}=addCards(all);renderSaved();autoQuote(false);qGen();
+ msg.textContent=`${n} new and ${u} updated rate card${n+u===1?'':'s'}.`+(skipped.length?` Skipped ${skipped.length}: ${skipped.slice(0,8).join('; ')}${skipped.length>8?'; …':''}`:'');
+}
+const TPL=['Carrier\tOrigin\tDestination\tCommodity\tRouting\tCurrency\tMin\t+45\t+100\t+300\t+500\t+1000\tAll in\tOther charges\tSchedule\tValid from\tValid until\tNotes for customer',
+'MH\tKUL\tPVG\tPerishable\tKUL-PVG\tRM\t\t\t3.55\t3.35\t\t\tN\tMYC 1.15 /KG (01 DEC-15 DEC); AWB 5.00\tDaily\t01/12/2026\t31/12/2026\tExample row - delete before upload',
+'SQ\tKUL\tPVG\tDangerous Goods\tKUL-SIN-PVG\tRM\t\t\t3.55\t3.35\t\t\tN\tMYC 1.15 /KG; DG Fee 150.00; AWB 5.00\tKUL-SIN Daily | SIN-PVG Daily\t01/12/2026\t31/12/2026\tExample row - delete before upload'].join('\n');
+function qMsg(t){$('#q-smsg').textContent=t}
+$('#q-add').addEventListener('click',()=>{qOpts.push(newOpt());renderOpts();qGen()});
+$('#q-autob').addEventListener('click',()=>{autoQuote(true);qGen()});
+$('#q-file').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)importFiles(f)});
+$('#q-tpl').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(TPL);$('#q-lmsg').textContent='Template copied. In Excel, click cell A1 of a new sheet and paste. Replace the two example rows with your rates.'}catch(e){$('#q-lmsg').textContent='Copying was blocked. Type these headers in row 1 instead: '+TPL.split('\n')[0].split('\t').join(', ')}});
+$('#q-delexp').addEventListener('click',e=>{const n=S.saved.filter(s=>s.valid&&s.valid<today).length;if(!n){$('#q-lmsg').textContent='No expired cards.';return}arm(e.target,`Tap again to delete ${n} expired`,()=>{S.saved=S.saved.filter(s=>!(s.valid&&s.valid<today));save();renderSaved();autoQuote(false);qGen();$('#q-lmsg').textContent=`Deleted ${n} expired card${n>1?'s':''}.`})});
+$('#q-delall').addEventListener('click',e=>{if(!S.saved.length)return;arm(e.target,`Tap again to delete all ${S.saved.length}`,()=>{S.saved=[];save();renderSaved();autoQuote(false);qGen();$('#q-lmsg').textContent='All rate cards deleted from this device.'})});
+$('#q-lib').addEventListener('click',e=>{
+ const a=e.target.closest('[data-add]'),d=e.target.closest('[data-ldel]');
+ if(a){const s=S.saved[+a.dataset.add];if(!s)return;qOpts=qOpts.filter(o=>!o.example&&!isBlank(o));qOpts.push(optFromCard(s));renderOpts();qGen();$('#q-lmsg').textContent=`Added ${s.carrier} ${s.lane} to the quote (section 4).`}
+ if(d)arm(d,'Sure?',()=>{const s=S.saved.splice(+d.dataset.ldel,1)[0];save();renderSaved();autoQuote(false);qGen();$('#q-lmsg').textContent=`Deleted ${s.carrier} ${s.lane}.`});
+});
+$('#q-opts').addEventListener('input',e=>{
+ const box=e.target.closest('[data-o]');const f=e.target.dataset.f;if(!box||!f)return;
+ const o=qOpts[+box.dataset.o];const val=e.target.type==='checkbox'?e.target.checked:e.target.value;
+ if(e.target.dataset.b!==undefined)o.breaks[+e.target.dataset.b][f]=val;
+ else if(e.target.dataset.c!==undefined)o.charges[+e.target.dataset.c][f]=val;
+ else if(e.target.dataset.m!==undefined)o.min[f]=val;
+ else o[f]=val;
+ o.edited=true;
+ if(o.example&&(f==='buy'||f==='markup'||f==='mk')){o.example=false;const h=box.querySelector('.ohead .chip');if(h)h.remove()}
+ qGen();
+});
+$('#q-opts').addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;const box=b.closest('[data-o]');const i=+box.dataset.o,o=qOpts[i],j=+b.dataset.j;
+ const a=b.dataset.act;
+ if(a==='addb')o.breaks.push({from:'',buy:''});
+ else if(a==='delb'){o.breaks.splice(j,1);if(!o.breaks.length)o.breaks.push({from:'',buy:''})}
+ else if(a==='addc')o.charges.push(newChg());
+ else if(a==='delc')o.charges.splice(j,1);
+ else if(a==='dup'){const c=clone(o);c.auto=false;qOpts.splice(i+1,0,c)}
+ else if(a==='del'){arm(b,'Tap again to remove',()=>{qOpts.splice(i,1);renderOpts();qGen()});return}
+ else if(a==='save'){
+  const car=String(o.carrier||'').toUpperCase().trim(),lane=($('#q-orig').value.trim()+'-'+$('#q-dest').value.trim()).toUpperCase();
+  if(o.example){qMsg('This option still has example figures. Enter real buy rates before saving.');return}
+  if(!/^[A-Z0-9]{2}$/.test(car)||!/^[A-Z]{3}-[A-Z]{3}$/.test(lane)){qMsg('Enter the carrier code, origin and destination before saving.');return}
+  const comm=$('#q-comm').value;const rec=Object.assign(clone(o),{carrier:car,lane,comm,validFrom:'',src:'Saved from a quote',savedOn:today});
+  ['hdr','pasted','pnotes','example','auto','edited'].forEach(k=>delete rec[k]);rec.breaks=rec.breaks.filter(b=>String(b.buy).trim());
+  const {u}=addCards([rec]);renderSaved();
+  qMsg(`${u?'Updated':'Saved'} ${car} ${lane} (${(COMM[comm]||{}).h||'any commodity'}) as a rate card on this device (section 5).`);return}
+ renderOpts();qGen();
+});
+
+/* ---------- Status ---------- */
+const LAB={'s-flight':'Flight number','s-fdate':'Flight date','s-time':'Date and time of this update','s-via':'Transfer airport','s-reason':'Reason for delay','s-new':'New flight and date'};
+const STATS=[
+{k:'booked',l:'Booking confirmed',req:['s-flight','s-fdate'],t:v=>`Your shipment is booked on ${v.flight} on ${v.fdate}, routing ${v.route}.`},
+{k:'recv',l:'Cargo received at warehouse',req:['s-time'],t:v=>`We received your cargo at our warehouse on ${v.time}.${v.flight?` It is booked on ${v.flight}${v.fdate?' on '+v.fdate:''}.`:''}`},
+{k:'dep',l:'Departed',req:['s-flight','s-time'],t:v=>`Your shipment departed ${v.orig} on ${v.flight} on ${v.time}.`},
+{k:'tran',l:'In transit at transfer point',req:['s-via'],t:v=>`Your shipment is in transit at ${v.via}${v.time?' ('+v.time+')':''}.${v.flight?` It is booked to connect on ${v.flight}${v.fdate?' on '+v.fdate:''}.`:''}`},
+{k:'arr',l:'Arrived at destination',req:['s-time'],t:v=>`Your shipment arrived at ${v.dest} on ${v.time}.`},
+{k:'del',l:'Delivered',req:['s-time'],t:v=>`Your shipment was delivered on ${v.time}.`},
+{k:'delay',l:'Delayed / offloaded',req:['s-flight','s-reason','s-new'],t:v=>`Your shipment booked on ${v.flight} has been delayed / offloaded. Reason: ${v.reason}. It is now rebooked on ${v.newf}.`}];
+let sGuess={};
+function sRead(){
+ const {v,f}=parseEmail($('#s-src').value);
+ setF('s-name',v.name,f.name);setF('s-email',v.email,f.email);setF('s-awb',v.awb,f.awb);setF('s-orig',v.origin,f.origin);setF('s-dest',v.dest,f.dest);setF('s-pcs',v.pcs,f.pcs);setF('s-gw',v.gw,f.gw);setF('s-flight',v.flight,f.flight);
+ sGuess={name:f.name&&f.name[0]==='check'};sGen();
+}
+function sGen(){
+ const g=id=>$('#'+id).value.trim();
+ const st=STATS.find(s=>s.k===g('s-stat'))||STATS[0];
+ $('#s-delay').hidden=st.k!=='delay';
+ const issues=[],warns=[];needName(issues);
+ const name=g('s-name');if(!name)issues.push('Customer name');
+ if(sGuess.name&&name)warns.push(`Customer name "${name}" was guessed from the email address.`);
+ const a=awbCheck(g('s-awb'));
+ if(g('s-awb'))setChip('s-awb',a.ok?'found':'missing',a.msg);
+ if(!g('s-awb'))issues.push('AWB number');else if(!a.ok)issues.push(a.msg);
+ const orig=g('s-orig').toUpperCase(),dest=g('s-dest').toUpperCase(),via=g('s-via').toUpperCase();
+ if(!orig)issues.push('Origin');if(!dest)issues.push('Destination');
+ const v={orig:orig||MISS('origin'),dest:dest||MISS('destination'),via:via||MISS(LAB['s-via'])};
+ v.route=[v.orig].concat(via?[via]:[],[v.dest]).join('-');
+ for(const [id,k] of [['s-flight','flight'],['s-fdate','fdate'],['s-time','time'],['s-reason','reason'],['s-new','newf']])v[k]=g(id)||(st.req.includes(id)?MISS(LAB[id]):'');
+ st.req.forEach(id=>{if(!g(id))issues.push(LAB[id])});
+ const fl=g('s-flight').toUpperCase();
+ if(a.ok&&a.air&&fl&&!fl.startsWith(a.air))warns.push(`AWB belongs to ${a.air} but the flight is ${fl}. Fine for interline or trucking, otherwise re-check.`);
+ const pcs=g('s-pcs'),gw=num(g('s-gw'));
+ const L=[`Hi ${name||MISS('customer name')},`,'','Please find below the latest status of your shipment.','',`AWB: ${a.ok?a.fmt:(g('s-awb')||MISS('AWB'))}`,`Route: ${v.route}`];
+ if(pcs||gw>0)L.push(`Pieces / weight: ${pcs||'-'} PCS / ${gw>0?kg(gw)+' KG':'-'}`);
+ L.push(`Status: ${st.l.toUpperCase()}`,'',st.t(v));
+ if(g('s-rem'))L.push('',g('s-rem'));
+ L.push('',g('s-next')?`We will update you again by ${g('s-next')}.`:'We will keep you updated on the next movement.','',closing(false));
+ setDraft('s',`Shipment status: AWB ${a.ok?a.fmt:g('s-awb')} ${orig&&dest?v.route+' ':''}- ${st.l}`,L.join('\n'),issues,warns,g('s-email'));
+}
+
+/* ---------- Acknowledgement ---------- */
+const ACKS=[
+{k:'quote',l:'Quotation request',t:(r,by)=>`Thank you for your enquiry${r}. We have received it and are checking rates and space with the airlines. We will send you our quotation by ${by}.`},
+{k:'book',l:'Booking request',t:(r,by)=>`Thank you for your booking${r}. We have received it and are checking space with the airline. We will confirm the booking by ${by}.`},
+{k:'docs',l:'Documents received',t:(r,by)=>`Thank you. We have received your documents${r} and are checking them. We will let you know by ${by} if anything else is needed.`},
+{k:'issue',l:'Problem or complaint',t:(r,by)=>`Thank you for letting us know${r}. We are sorry for the trouble and are looking into it now. We will update you by ${by}.`}];
+let aGuess={};
+function aRead(){
+ const src=$('#a-src').value;const {v,f}=parseEmail(src);
+ setF('a-name',v.name,f.name);setF('a-email',v.email,f.email);
+ const ref=v.awb&&f.awb[0]==='found'?'AWB '+v.awb:(v.origin&&v.dest?v.origin+'-'+v.dest:(v.dest?'shipment to '+v.dest:''));
+ setF('a-ref',ref,ref?['found']:null);
+ const body=src.split(/\r?\n/).filter(l=>!/^\s*(from|to|cc|subject)\s*:/i.test(l)).join('\n');
+ const k=/attach|document|invoice|packing list|draft awb/i.test(body)?'docs':/\bbook/i.test(body)?'book':/complain|damage|missing|delay|wrong|urgent issue/i.test(body)?'issue':/quot|rate/i.test(body)?'quote':'';
+ if(k){$('#a-type').value=k;setChip('a-type','check','Guessed: check')}else clearChip('a-type');
+ aGuess={name:f.name&&f.name[0]==='check'};aGen();
+}
+function aGen(){
+ const g=id=>$('#'+id).value.trim();
+ const t=ACKS.find(a=>a.k===g('a-type'))||ACKS[0];
+ const issues=[],warns=[];needName(issues);
+ const name=g('a-name');if(!name)issues.push('Customer name');
+ if(aGuess.name&&name)warns.push(`Customer name "${name}" was guessed from the email address.`);
+ const by=g('a-by');if(!by)issues.push('When we will reply by');
+ const ref=g('a-ref');
+ const L=[`Hi ${name||MISS('customer name')},`,'',t.t(ref?' for '+ref:'',by||MISS('reply-by time'))];
+ if(g('a-note'))L.push('',g('a-note'));
+ L.push('',closing(false));
+ setDraft('a',`Received: ${t.l}${ref?' - '+ref:''}`,L.join('\n'),issues,warns,g('a-email'));
+}
+
+/* ---------- Settings ---------- */
+const regen=()=>{qGen();sGen();aGen()};
+function arm(btn,label,go){if(btn.dataset.armed){go();return}btn.dataset.armed='1';const old=btn.textContent;btn.textContent=label;setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=old}},4000)}
+function fillSettings(){
+ const a=S.agent;$('#g-name').value=a.name;$('#g-title').value=a.title;$('#g-mob').value=a.mob;$('#g-ext').value=a.ext;
+ $('#g-company').value=S.company;$('#g-office').value=S.office;$('#g-enq').value=S.enquiry;$('#g-rem').value=S.reminder;$('#g-orig').value=S.origin;$('#g-div').value=S.divisor;$('#g-cur').value=S.currency;$('#g-mk').value=S.markup;
+}
+[['g-name','name'],['g-title','title'],['g-mob','mob'],['g-ext','ext']].forEach(([id,k])=>$('#'+id).addEventListener('input',e=>{S.agent[k]=e.target.value.trim();save();regen()}));
+[['g-company','company'],['g-office','office'],['g-enq','enquiry'],['g-rem','reminder'],['g-orig','origin'],['g-div','divisor'],['g-cur','currency'],['g-mk','markup']].forEach(([id,k])=>$('#'+id).addEventListener('input',e=>{S[k]=k==='origin'?e.target.value.trim().toUpperCase():e.target.value;save();if(k==='currency')renderOpts();regen()}));
+$('#g-copyjson').addEventListener('click',()=>{const o=clone(S);delete o.agent;$('#g-json').value=JSON.stringify(o);copy($('#g-json'),$('#g-msg'))});
+$('#g-load').addEventListener('click',e=>{let o;try{o=JSON.parse($('#g-json').value)}catch(err){$('#g-msg').textContent='That text is not a valid backup. Nothing was changed.';return}
+ if(!o||typeof o!=='object'||!('enquiry' in o)){$('#g-msg').textContent='That text is not a backup from this app. Nothing was changed.';return}
+ arm(e.target,'Tap again: this replaces saved rates and standard text',()=>{const me=S.agent;S=Object.assign(clone(DEF),o);S.agent=me;delete S.rates;if(!Array.isArray(S.saved))S.saved=[];save();fillSettings();renderSaved();regen();$('#g-msg').textContent=`Backup loaded with ${S.saved.length} saved rate(s). Your own name and signature were kept.`})});
+
+/* ---------- Wiring ---------- */
+$('#s-stat').innerHTML=STATS.map(s=>`<option value="${s.k}">${esc(s.l)}</option>`).join('');
+$('#a-type').innerHTML=ACKS.map(s=>`<option value="${s.k}">${esc(s.l)}</option>`).join('');
+['q','s','a'].forEach(panel);
+const SEC={q:'quote',s:'status',a:'ack'};
+const T={q:{read:qRead,gen:qGen,ex:EX_Q,note:'Sample data: a made-up DXB request with an example EK buy rate (not a real customer or rate).'},s:{read:sRead,gen:sGen,ex:EX_S,note:'Sample data, not a real shipment.'},a:{read:aRead,gen:aGen,ex:EX_A,note:'Sample data, not a real customer.'}};
+for(const p of ['q','s','a']){
+ const t=T[p],first=document.querySelector('#t-'+SEC[p]+'>div:first-child');
+ $('#'+p+'-read').addEventListener('click',()=>{$('#'+p+'-exnote').textContent='';t.read()});
+ $('#'+p+'-ex').addEventListener('click',()=>{$('#'+p+'-src').value=t.ex;t.read();if(p==='q'){qOpts=[];$('#q-rsrc').value=EX_RATE;rRead(true)}$('#'+p+'-exnote').textContent=t.note});
+ $('#'+p+'-clr').addEventListener('click',()=>{
+  first.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea').forEach(el=>{if(!el.closest('#q-opts'))el.value=''});
+  first.querySelectorAll('select').forEach(el=>{if(!el.closest('#q-opts')&&el.id!=='q-saved')el.selectedIndex=0});
+  document.querySelectorAll('[id^="c-'+p+'-"]').forEach(e=>{e.className='';e.textContent=''});
+  $('#'+p+'-exnote').textContent='';
+  if(p==='q'){qGuess={};$('#q-wm-t').checked=true;qOpts=[newOpt()];renderOpts();renderSaved();autoQuote(true);qMsg('');$('#q-rmsg').textContent=''}
+  if(p==='s')sGuess={};if(p==='a')aGuess={};
+  t.gen();
+ });
+ first.addEventListener('input',e=>{
+  const id=e.target.id;if(!id||id.endsWith('src')||id==='q-saved')return;
+  if(id!=='q-wm-t'&&id!=='q-wm-p')clearChip(id);
+  if(id==='q-name')qGuess.name=false;if(id==='q-orig')qGuess.orig=false;if(id==='s-name')sGuess.name=false;if(id==='a-name')aGuess.name=false;
+  if(id==='q-orig'||id==='q-dest')renderSaved();
+  if(/^q-(orig|dest|comm|pcs|wt|dims|wm-t|wm-p)$/.test(id))autoQuote(false);
+  t.gen();
+ });
+}
+const tabs=[...document.querySelectorAll('nav button')];
+function show(t){tabs.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t)));['quote','status','ack','set'].forEach(k=>{$('#t-'+k).hidden=k!==t});try{localStorage.setItem(LS+'.tab',t)}catch(e){}}
+tabs.forEach(b=>b.addEventListener('click',()=>show(b.dataset.t)));
+$('#q-rread').addEventListener('click',()=>rRead(false));
+$('#q-rex').addEventListener('click',()=>{$('#q-rsrc').value=EX_RATE;rRead(true)});
+fillSettings();
+for(const p of ['q','s','a']){$('#'+p+'-src').value=T[p].ex;T[p].read();$('#'+p+'-exnote').textContent=T[p].note}
+if(!S.saved.length){$('#q-rsrc').value=EX_RATE;rRead(true)}
+let last='quote';try{last=localStorage.getItem(LS+'.tab')||'quote'}catch(e){}
+show(S.agent.name?last:'set');
+}
+</script>
+</body>
+</html>
